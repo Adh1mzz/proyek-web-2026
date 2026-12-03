@@ -3,193 +3,141 @@
 **Modul:** Presensi Perkuliahan Mahasiswa  
 **Author:** Adhim  
 **Path:** `feature/adhim/`  
-**Status Dokumen:** Proposed / Planned
+**Skema SQL:** `feature/schema.sql`  
+**Stack:** PHP Native (PDO) & MySQL (`si_kampus_db`, InnoDB, `utf8mb4`)  
+**Status Dokumen:** Proposed / In Progress
 
 ---
 
 ## 1. Pendahuluan & Latar Belakang
 
-Modul **Presensi Perkuliahan** bertujuan untuk mendigitalisasi proses pencatatan dan monitoring kehadiran mahasiswa dalam kegiatan belajar mengajar di perkuliahan. Modul ini berfokus pada kemudahan Dosen dalam menginput dan merevisi presensi setiap pertemuan kelas, serta menyajikan rekapitulasi kehadiran per mata kuliah secara akurat dan real-time untuk kebutuhan evaluasi akademik (seperti pemenuhan syarat minimal kehadiran ujian/UAS).
+Modul **Presensi Perkuliahan** bertujuan untuk mendigitalisasi proses pencatatan dan monitoring kehadiran mahasiswa dalam kegiatan belajar mengajar di perkuliahan menggunakan **PHP Native (PDO)**. Modul ini dirancang sederhana, terfokus, dan modular sehingga mudah diintegrasikan dengan modul lain di Sistem Informasi Akademik Kampus tanpa ketergantungan *foreign key* lintas modul pada tahap awal.
 
 ---
 
 ## 2. Cakupan Fitur Utama
 
-Sesuai kebutuhan spesifikasi, modul ini mencakup 2 pilar fungsional utama:
+Modul ini mencakup 2 pilar fungsional utama:
 
 ### 2.1. Input & Edit Presensi Harian oleh Dosen
 
-1. **Pemilihan Jadwal & Sesi Pertemuan:**
-   - Dosen memilih mata kuliah dan kelas yang diampu.
-   - Penentuan nomor pertemuan (Pertemuan ke-1 s/d 16).
-   - Pengisian metadata perkuliahan: Tanggal, jam pelaksanaan, metode (Tatap Muka/Daring), serta pokok bahasan/materi kuliah.
-2. **Form Presensi Cepat (Batch Input):**
-   - Menampilkan daftar seluruh mahasiswa yang terdaftar di kelas (KRS disetujui).
-   - Opsi default satu klik: **"Set Semua Hadir"** untuk efisiensi input.
-   - Pilihan status kehadiran per mahasiswa:
-     - `H` : Hadir
-     - `I` : Izin (dilengkapi catatan keterangan / bukti)
-     - `S` : Sakit (dilengkapi keterangan surat sakit)
-     - `A` : Alpa / Tanpa Keterangan
+1. **Pencatatan Presensi per Pertemuan:**
+   - Dosen menginput data presensi mahasiswa berdasarkan `tanggal_presensi` dan `pertemuan_ke` (Pertemuan ke-1 s/d 16).
+   - Identitas mahasiswa dicatat melalui `mahasiswa_id` (NIM/ID numerik mahasiswa) dan `nama_mahasiswa`.
+2. **Pilihan Status Kehadiran & Keterangan:**
+   - `Hadir` : Mahasiswa mengikuti perkuliahan.
+   - `Izin` : Mahasiswa tidak hadir dengan izin (dilengkapi catatan pada `keterangan`).
+   - `Sakit` : Mahasiswa berhalangan karena sakit (dilengkapi keterangan surat dokter/klinik).
+   - `Alpa` : Mahasiswa tidak hadir tanpa keterangan.
 3. **Edit & Revisi Presensi:**
-   - Dosen dapat membuka kembali sesi perkuliahan yang sudah tersimpan untuk mengubah status kehadiran mahasiswa (misal: perubahan dari Alpa ke Izin).
-   - Pencatatan log waktu update terakhir (`updated_at`) untuk menjaga integritas data.
+   - Dosen dapat memperbarui status kehadiran dan keterangan mahasiswa pada baris data presensi yang sudah tersimpan (misal: mengubah status `Alpa` menjadi `Izin`).
 
-### 2.2. Rekapitulasi Kehadiran per Mata Kuliah
+### 2.2. Tampil Data & Rekapitulasi Kehadiran
 
-1. **Matriks Kehadiran Komprehensif:**
-   - Tampilan grid/tabel: Baris menampilkan Mahasiswa (NIM, Nama), Kolom menampilkan Pertemuan (P1 s/d P16).
-   - Setiap sel menampilkan status kehadiran (`H`, `I`, `S`, `A`).
-2. **Kalkulasi & Persentase Otomatis:**
-   - Total Hadir, Izin, Sakit, Alpa per mahasiswa.
-   - Persentase kehadiran:
+1. **Tabel Data Presensi Mahasiswa:**
+   - Menampilkan daftar presensi dalam format tabel berisi kolom:
+     **No**, **Nama**, **NIM (`mahasiswa_id`)**, **Tanggal Presensi**, **Pertemuan Ke**, **Keterangan**, **Status**, serta tombol **Aksi**.
+2. **Rekapitulasi & Kalkulasi Kehadiran:**
+   - Rekap jumlah status `Hadir`, `Izin`, `Sakit`, dan `Alpa` per mahasiswa berdasarkan `mahasiswa_id` dan `pertemuan_ke`.
+   - Kalkulasi persentase kehadiran:
      $$\text{Persentase Kehadiran} = \left(\frac{\text{Total Hadir}}{\text{Total Pertemuan Berjalan}}\right) \times 100\%$$
 3. **Peringatan Ambang Batas (Attendance Warning):**
-   - Penanda visual (badge merah/kuning) apabila persentase kehadiran mahasiswa di bawah batas minimum (misal: $< 75\%$ syarat mengikuti Ujian Akhir Semester).
-4. **Filter & Export Data:**
-   - Filter berdasarkan: Tahun Ajaran, Semester (Ganjil/Genap), Mata Kuliah, dan Kelas.
-   - Fitur ekspor laporan ke format Excel (`.xlsx`) dan cetak PDF untuk arsip Program Studi / BAAK.
+   - Penanda visual apabila persentase kehadiran mahasiswa berada di bawah batas minimum syarat UAS ($< 75\%$).
 
 ---
 
 ## 3. Aktor & Hak Akses (Role & Permission)
 
-| Role                | Hak Akses Fungsional                                                                                                                                                                                   |
-| :------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dosen**           | - Membuka sesi pertemuan perkuliahan.<br>- Mengisi presensi harian mahasiswa di kelasnya.<br>- Mengedit data presensi pertemuan sebelumnya.<br>- Melihat dan mencetak rekapitulasi kehadiran kelasnya. |
-| **Mahasiswa**       | - Melihat riwayat kehadiran pribadi pada mata kuliah yang diambil.<br>- Memantau sisa kuota ketidakhadiran sebelum batas $75\%$.                                                                       |
-| **Admin / Kaprodi** | - Memantau rekapitulasi kehadiran seluruh mata kuliah & dosen.<br>- Mengunduh laporan presensi tingkat program studi.                                                                                  |
+| Role                | Hak Akses Fungsional                                                                                                       |
+| :------------------ | :------------------------------------------------------------------------------------------------------------------------- |
+| **Dosen**           | - Menginput presensi harian mahasiswa.<br>- Mengedit status dan keterangan presensi.<br>- Melihat daftar & rekap kehadiran. |
+| **Mahasiswa**       | - Melihat riwayat kehadiran pribadi berdasarkan NIM (`mahasiswa_id`).<br>- Memantau persentase kehadiran.                  |
+| **Admin / Kaprodi** | - Memantau daftar dan rekapitulasi presensi seluruh pertemuan.                                                            |
 
 ---
 
 ## 4. Alur Kerja Sistem (Workflow)
 
-### 4.1. Alur Input Presensi Harian oleh Dosen
+### 4.1. Alur Tampil & Input Presensi (PHP Native PDO)
 
 ```mermaid
 flowchart TD
-    A([Dosen Login]) --> B[Pilih Menu Presensi Perkuliahan]
-    B --> C[Pilih Mata Kuliah & Kelas yang Diampu]
-    C --> D[Klik 'Tambah Sesi Pertemuan Baru']
-    D --> E[Isi Tanggal, Waktu & Pokok Bahasan Perkuliahan]
-    E --> F[Sistem Menampilkan Daftar Mahasiswa Kelas]
-    F --> G[Tandai Status: Hadir / Izin / Sakit / Alpa]
-    G --> H{Simpan Presensi?}
-    H -- Tidak / Batal --> F
-    H -- Ya --> I[Data Sesi & Detail Presensi Tersimpan di DB]
-    I --> J([Selesai - Sesi Ditutup])
-```
-
-### 4.2. Alur Edit Presensi
-
-```mermaid
-flowchart TD
-    A([Dosen Buka Menu Presensi]) --> B[Pilih Kelas & Riwayat Pertemuan]
-    B --> C[Klik Tombol 'Edit Presensi' pada Sesi Tertentu]
-    C --> D[Ubah Status Kehadiran Mahasiswa yang Bersangkutan]
-    D --> E[Simpan Perubahan]
-    E --> F[Database Terupdate & Rekapitulasi Otomatis Dihitung Ulang]
-    F --> G([Selesai])
+    A([Pengguna Buka Halaman Presensi]) --> B[Koneksi PDO ke si_kampus_db]
+    B --> C[Ambil Data dari Tabel presensi_perkuliahan]
+    C --> D[Tampilkan Tabel: No, Nama, NIM, Tanggal, Pertemuan Ke, Keterangan, Status]
+    D --> E{Tambah / Edit Presensi?}
+    E -- Tambah --> F[Isi Form Input Presensi Harian]
+    E -- Edit --> G[Ubah Status / Keterangan pada Data Terpilih]
+    F --> H[Simpan ke Tabel presensi_perkuliahan via PDO Prepared Statement]
+    G --> H
+    H --> I([Data Tersimpan & Tabel Diperbarui])
 ```
 
 ---
 
 ## 5. Perancangan Skema Database (Database Design)
 
-Berikut adalah struktur entitas basis data pendukung dan relasi untuk modul Presensi Perkuliahan:
+Sesuai prinsip kesederhanaan dan modularitas, modul ini cukup menggunakan **1 tabel utama** yaitu `presensi_perkuliahan` pada database `si_kampus_db` (Engine `InnoDB`, Charset `utf8mb4_unicode_ci`). Tabel master dari modul lain (seperti tabel `mahasiswa`, `dosen`, atau `mata_kuliah`) **tidak dibuat** di dalam skrip ini; referensi ke modul mahasiswa cukup menggunakan kolom angka `mahasiswa_id` (`INT UNSIGNED`) tanpa *foreign key*.
 
-### 5.1. Struktur Tabel Terkait
+### 5.1. Diagram Entitas
 
 ```mermaid
 erDiagram
-    DOSEN ||--o{ JADWAL_KULIAH : "mengampu"
-    MATA_KULIAH ||--o{ JADWAL_KULIAH : "dijadwalkan"
-    JADWAL_KULIAH ||--o{ PESERTA_KELAS : "memiliki"
-    MAHASISWA ||--o{ PESERTA_KELAS : "terdaftar"
-    JADWAL_KULIAH ||--o{ SESI_KULIAH : "memiliki pertemuan"
-    SESI_KULIAH ||--o{ PRESENSI_MAHASISWA : "mencatat kehadiran"
-    MAHASISWA ||--o{ PRESENSI_MAHASISWA : "memiliki status"
-
-    SESI_KULIAH {
-        int id PK
-        int jadwal_id FK
-        int pertemuan_ke
-        date tanggal_pertemuan
-        time jam_mulai
-        time jam_selesai
-        varchar materi_perkuliahan
-        varchar status_sesi
-    }
-
-    PRESENSI_MAHASISWA {
-        bigint id PK
-        int sesi_id FK
-        int mahasiswa_id FK
-        enum status_kehadiran
-        text catatan_keterangan
-        datetime waktu_input
+    PRESENSI_PERKULIAHAN {
+        int id PK "AUTO_INCREMENT"
+        int mahasiswa_id "INT UNSIGNED - Referensi NIM/ID Mahasiswa (tanpa FK)"
+        varchar nama_mahasiswa "VARCHAR(100)"
+        date tanggal_presensi "DATE"
+        tinyint pertemuan_ke "TINYINT UNSIGNED (1-16)"
+        varchar keterangan "VARCHAR(255)"
+        enum status "Hadir | Izin | Sakit | Alpa"
+        timestamp created_at "TIMESTAMP"
     }
 ```
 
-### 5.2. Deskripsi Entitas Modul Utama
+### 5.2. Struktur & Penjelasan Fungsi Kolom (`presensi_perkuliahan`)
 
-#### 1. Tabel `sesi_kuliah` (Header Sesi Presensi)
+Tabel `presensi_perkuliahan` memiliki tepat **8 kolom penting**:
 
-Menyimpan informasi sesi per pertemuan yang dibuat oleh dosen.
-
-- `id` (INT, Primary Key, Auto Increment)
-- `jadwal_id` (INT, Foreign Key ke tabel jadwal/kelas)
-- `dosen_id` (INT, Foreign Key ke tabel dosen yang menginput)
-- `pertemuan_ke` (TINYINT, 1 s/d 16)
-- `tanggal_pertemuan` (DATE)
-- `jam_mulai` (TIME)
-- `jam_selesai` (TIME)
-- `materi_perkuliahan` (VARCHAR/TEXT, deskripsi materi ajar)
-- `status_sesi` (ENUM: `'dibuka'`, `'selesai'`, `'dibatalkan'`)
-- `created_at` (TIMESTAMP)
-- `updated_at` (TIMESTAMP)
-
-#### 2. Tabel `presensi_mahasiswa` (Detail Presensi per Mahasiswa)
-
-Menyimpan catatan status kehadiran per individu mahasiswa per sesi.
-
-- `id` (BIGINT, Primary Key, Auto Increment)
-- `sesi_id` (INT, Foreign Key ke `sesi_kuliah.id`, ON DELETE CASCADE)
-- `mahasiswa_id` (INT, Foreign Key ke tabel `mahasiswa.id`)
-- `status_kehadiran` (ENUM: `'H'`, `'I'`, `'S'`, `'A'`)
-- `catatan_keterangan` (VARCHAR(255), opsional misal nomor surat izin/sakit)
-- `created_at` (TIMESTAMP)
-- `updated_at` (TIMESTAMP)
-- _Constraint Unique:_ `(sesi_id, mahasiswa_id)` — mencegah duplikasi presensi mahasiswa pada sesi yang sama.
+| No | Nama Kolom         | Tipe Data & Atribut                                        | Fungsi Kolom                                                                                           |
+| :- | :----------------- | :--------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| 1  | `id`               | `INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY`        | Primary key unik otomatis sebagai pengenal setiap baris data presensi.                                 |
+| 2  | `mahasiswa_id`     | `INT UNSIGNED NOT NULL`                                    | Referensi ID / NIM numerik mahasiswa dari modul lain tanpa *foreign key* rumit.                        |
+| 3  | `nama_mahasiswa`   | `VARCHAR(100) NOT NULL`                                    | Menyimpan nama lengkap mahasiswa agar mudah ditampilkan langsung pada demo *Read* tanpa `JOIN`.        |
+| 4  | `tanggal_presensi` | `DATE NOT NULL`                                            | Mencatat tanggal pelaksanaan presensi perkuliahan (`YYYY-MM-DD`).                                      |
+| 5  | `pertemuan_ke`     | `TINYINT UNSIGNED NOT NULL DEFAULT 1`                      | Menunjukkan nomor urut pertemuan kuliah (misal pertemuan ke-1 s/d ke-16).                              |
+| 6  | `keterangan`       | `VARCHAR(255) DEFAULT NULL`                                | Menyimpan catatan tambahan seperti alasan izin, nomor surat sakit, atau keterangan dosen.              |
+| 7  | `status`           | `ENUM('Hadir', 'Izin', 'Sakit', 'Alpa') NOT NULL DEFAULT 'Hadir'` | Menentukan status kehadiran mahasiswa pada pertemuan tersebut.                                   |
+| 8  | `created_at`       | `TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP`             | Mencatat waktu (timestamp) saat baris data presensi pertama kali dibuat di database.                   |
 
 ---
 
 ## 6. Rencana Desain Antarmuka (UI/UX)
 
-1. **Halaman 1: Dashboard Daftar Mata Kuliah Diampu (Dosen)**
-   - Menampilkan card mata kuliah aktif semester berjalan.
-   - Informasi jumlah mahasiswa, progres pertemuan (misal: 6/16 pertemuan terlaksana), dan tombol cepat **"Input Presensi"** serta **"Lihat Rekap"**.
-2. **Halaman 2: Form Input / Edit Presensi Harian**
-   - Header form: Info Mata Kuliah, Kelas, Tanggal, dan Input Materi Kuliah.
-   - Tombol Aksi Cepat: `[Tandai Semua Hadir]`, `[Reset Form]`.
-   - Tabel Daftar Mahasiswa:
-     - Kolom: No, NIM, Nama Mahasiswa, Radio Button Status (`[H]`, `[I]`, `[S]`, `[A]`), Input Catatan.
-   - Footer: Tombol `[Simpan Presensi]` dan `[Batal / Kembali]`.
-3. **Halaman 3: Rekapitulasi Kehadiran Kelas**
-   - Filter: Semester, Mata Kuliah, Kelas.
-   - Tabel Matriks:
-     - Header pertemuan: P1 | P2 | P3 | ... | P16 | Total H | Total I | Total S | Total A | % Kehadiran | Status.
-   - Visualisasi: Baris mahasiswa dengan kehadiran $< 75\%$ ditandai warna highlight khusus (Warning UAS).
-   - Tombol Ekspor: `[Export Excel]` dan `[Print PDF]`.
+1. **Halaman Utama Daftar Presensi (`feature/adhim/index.php`):**
+   - Menggunakan layout Tailwind CSS + PHP Native (PDO) yang terhubung ke `config/database.php`.
+   - Menampilkan tabel data presensi dengan kolom:
+     - **No** (nomor urut baris tampilan)
+     - **Nama** (`nama_mahasiswa`)
+     - **NIM** (`mahasiswa_id`)
+     - **Tanggal Presensi** (`tanggal_presensi`)
+     - **Pertemuan Ke** (`pertemuan_ke`)
+     - **Keterangan** (`keterangan`)
+     - **Status** (`status`: badge warna untuk `Hadir`, `Izin`, `Sakit`, `Alpa`)
+     - **Aksi** (tombol Detail / Edit / Hapus)
+2. **Form Input & Edit Presensi Harian:**
+   - Form input untuk menambah data presensi baru maupun mengedit `status` dan `keterangan` dengan PDO *Prepared Statement*.
+3. **Ringkasan Rekap Kehadiran:**
+   - Query agregasi sederhana (`COUNT` / `SUM CASE`) dari tabel `presensi_perkuliahan` berdasarkan `mahasiswa_id` untuk menampilkan total hadir, izin, sakit, alpa, serta persentase kehadiran.
 
 ---
 
 ## 7. Rencana Tahapan Implementasi (Roadmap)
 
-| Fase                                | Kegiatan                                                                                           | Target Output                                          |
-| :---------------------------------- | :------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
-| **Fase 1: Database**                | Menyusun DDL SQL untuk tabel `sesi_kuliah` dan `presensi_mahasiswa` pada file `schema.sql`.        | File `feature/adhim/schema.sql` siap dieksekusi.       |
-| **Fase 2: Mockup & UI**             | Pembuatan template antarmuka form input presensi dan tabel rekap kehadiran.                        | Halaman HTML responsif (Bootstrap/Tailwind).           |
-| **Fase 3: Backend & CRUD Presensi** | Pembuatan logika create, read, update presensi pertemuan harian.                                   | Endpoint/controller input dan edit presensi berfungsi. |
-| **Fase 4: Modul Rekapitulasi**      | Query agregasi untuk matriks kehadiran pertemuan 1-16 dan kalkulasi persentase kehadiran.          | Tabel rekapitulasi dinamis dengan kalkulasi akurat.    |
-| **Fase 5: Testing & Validasi**      | Uji coba skenario presensi (duplikasi, update status, perhitungan persentase, boundary limit 75%). | Modul siap integrasi dengan branch utama.              |
+| Fase                                  | Kegiatan                                                                                                     | Target Output                                                      |
+| :------------------------------------ | :----------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------- |
+| **Fase 1: Database Sederhana**        | Menyusun skrip SQL 1 tabel `presensi_perkuliahan` (8 kolom, `InnoDB`, `utf8mb4`) + dummy data di `schema.sql`. | File `feature/schema.sql` siap di-import ke database `si_kampus_db`. |
+| **Fase 2: Koneksi & Read Data (PDO)** | Menghubungkan `config/database.php` (PDO) dan menampilkan data dummy pada tabel di `index.php`.              | Halaman `feature/adhim/index.php` menampilkan seluruh kolom tabel. |
+| **Fase 3: Input & Edit Presensi**     | Membuat form tambah dan edit presensi harian menggunakan PDO *Prepared Statement*.                            | Fitur Create dan Update presensi berjalan aman dari SQL Injection. |
+| **Fase 4: Rekapitulasi Kehadiran**    | Menambahkan query rekapitulasi jumlah `Hadir`/`Izin`/`Sakit`/`Alpa` dan persentase kehadiran per mahasiswa. | Ringkasan rekap kehadiran tampil akurat dengan indikator $< 75\%$. |
+| **Fase 5: Testing & Validasi**        | Menguji alur CRUD, validasi input, dan tampilan responsif di browser.                                        | Modul siap digabungkan ke branch utama proyek.                     |
