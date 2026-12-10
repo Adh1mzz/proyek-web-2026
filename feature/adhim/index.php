@@ -93,7 +93,7 @@ try {
 
 <div class="flex justify-between items-center mb-6">
     <div>
-        <h1 class="text-2xl font-bold">Selamat Datang di halaman Presensi Perkuliahan Mahasiswa UNIM</h1>
+        <h1 class="text-2xl font-bold">Selamat Datang di Dashboard Presensi Perkuliahan Mahasiswa UNIM</h1>
         <p class="text-sm">Kelola Data Presensi Perkuliahan Mahasiswa UNIM.</p>
     </div>
     <div class="flex items-center gap-2">
