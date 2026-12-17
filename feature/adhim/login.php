@@ -53,7 +53,7 @@ main.keluar{animation:keluar .6s ease forwards}@keyframes keluar{to{opacity:0;tr
   <form class="card" id="formLogin">
     <h2>Masuk ke Akun</h2>
     <input type="hidden" name="auth_aksi" value="login">
-    <label for="u">Username / NIM</label>
+    <label for="u">Username</label>
     <div class="field"><i data-lucide="user"></i><input id="u" name="username" placeholder="Masukkan username" autocomplete="username" required></div>
     <label for="p">Password</label>
     <div class="field"><i data-lucide="lock"></i><input id="p" type="password" name="password" placeholder="Masukkan password" autocomplete="current-password" required></div>
