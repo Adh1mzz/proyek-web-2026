@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 date_default_timezone_set('Asia/Jakarta');
 
+require_once __DIR__ . '/../auth.php';
+if (!user_login()) { header('Location: ../login.php'); exit; }
 require_once __DIR__ . '/../config/database.php';
 
 const PRESENSI_STATUSES = ['Hadir', 'Izin', 'Sakit', 'Alpa'];
@@ -14,12 +16,23 @@ if (!function_exists('e')) {
     }
 }
 
+$modeFilter      = trim((string) ($_GET['mode'] ?? ''));
 $statusFilter    = trim((string) ($_GET['status'] ?? ''));
+$tanggalFilter   = trim((string) ($_GET['tanggal'] ?? ''));
 $pertemuanFilter = trim((string) ($_GET['pertemuan'] ?? ''));
 $searchQuery     = trim((string) ($_GET['q'] ?? ''));
 
+if ($modeFilter === 'hari_ini' && $tanggalFilter === '') {
+    $tanggalFilter = date('Y-m-d');
+}
 if (!in_array($statusFilter, PRESENSI_STATUSES, true)) {
     $statusFilter = '';
+}
+if ($tanggalFilter !== '') {
+    $dt = DateTime::createFromFormat('Y-m-d', $tanggalFilter);
+    if (!$dt || $dt->format('Y-m-d') !== $tanggalFilter) {
+        $tanggalFilter = '';
+    }
 }
 if ($pertemuanFilter !== '' && (!ctype_digit($pertemuanFilter) || (int) $pertemuanFilter < 1 || (int) $pertemuanFilter > 16)) {
     $pertemuanFilter = '';
@@ -31,6 +44,10 @@ $params     = [];
 if ($statusFilter !== '') {
     $conditions[]      = 'status = :status';
     $params[':status'] = $statusFilter;
+}
+if ($tanggalFilter !== '') {
+    $conditions[]       = 'tanggal_presensi = :tanggal';
+    $params[':tanggal'] = $tanggalFilter;
 }
 if ($pertemuanFilter !== '') {
     $conditions[]         = 'pertemuan_ke = :pertemuan';
@@ -44,12 +61,26 @@ if ($searchQuery !== '') {
     $params[':q3'] = $likeValue;
 }
 
+$sortMap = [
+    'nama_asc'       => 'nama_mahasiswa ASC, mahasiswa_id ASC, id DESC',
+    'nama_desc'      => 'nama_mahasiswa DESC, mahasiswa_id ASC, id DESC',
+    'nim_asc'        => 'mahasiswa_id ASC, tanggal_presensi DESC, id DESC',
+    'nim_desc'       => 'mahasiswa_id DESC, tanggal_presensi DESC, id DESC',
+    'tanggal_desc'   => 'tanggal_presensi DESC, pertemuan_ke DESC, nama_mahasiswa ASC',
+    'tanggal_asc'    => 'tanggal_presensi ASC, pertemuan_ke ASC, nama_mahasiswa ASC',
+    'pertemuan_asc'  => 'pertemuan_ke ASC, nama_mahasiswa ASC, id DESC',
+    'pertemuan_desc' => 'pertemuan_ke DESC, nama_mahasiswa ASC, id DESC',
+    'terbaru'        => 'id DESC',
+];
+$sortKey = trim((string) ($_GET['sort'] ?? 'nama_asc'));
+$orderBy = $sortMap[$sortKey] ?? $sortMap['nama_asc'];
+
 $sql = 'SELECT id, mahasiswa_id, nama_mahasiswa, tanggal_presensi, pertemuan_ke, keterangan, status
         FROM presensi_perkuliahan';
 if ($conditions !== []) {
     $sql .= ' WHERE ' . implode(' AND ', $conditions);
 }
-$sql .= ' ORDER BY tanggal_presensi DESC, pertemuan_ke DESC, id DESC';
+$sql .= ' ORDER BY ' . $orderBy;
 
 $records = [];
 $stmt    = $db->prepare($sql);
@@ -142,19 +173,60 @@ $records = $stmt->fetchAll();
       .toolbar { display: none; }
     }
   </style>
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
-  <div class="toolbar">
-    <button type="button" class="btn btn-primary" onclick="window.print()">Cetak / Simpan PDF</button>
-    <a href="../index.php" class="btn">Kembali ke Dashboard</a>
+  <div class="toolbar" style="flex-wrap:wrap; align-items:center; justify-content:space-between;">
+    <div style="display:flex; gap:0.75rem; align-items:center;">
+      <button type="button" class="btn btn-primary" onclick="window.print()"><i data-lucide="printer" style="width:14px;height:14px;vertical-align:-2px"></i> Cetak / Simpan PDF</button>
+      <a href="../index.php" class="btn"><i data-lucide="arrow-left" style="width:14px;height:14px;vertical-align:-2px"></i> Kembali ke Dashboard</a>
+    </div>
+    <form method="GET" action="" style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+      <input type="hidden" name="sort" value="<?= e($sortKey) ?>">
+      <input type="date" name="tanggal" value="<?= e($tanggalFilter) ?>" class="btn" title="Filter Tanggal">
+      <select name="pertemuan" class="btn">
+        <option value="">Semua Pertemuan</option>
+        <?php for ($p = 1; $p <= 16; $p++): ?>
+          <option value="<?= $p ?>" <?= $pertemuanFilter === (string) $p ? 'selected' : '' ?>>Pertemuan <?= $p ?></option>
+        <?php endfor; ?>
+      </select>
+      <select name="status" class="btn">
+        <option value="">Semua Status</option>
+        <?php foreach (PRESENSI_STATUSES as $st): ?>
+          <option value="<?= e($st) ?>" <?= $statusFilter === $st ? 'selected' : '' ?>><?= e($st) ?></option>
+        <?php endforeach; ?>
+      </select>
+      <button type="submit" class="btn"><i data-lucide="filter" style="width:14px;height:14px;vertical-align:-2px"></i> Filter</button>
+      <a href="print.php" class="btn"><i data-lucide="rotate-ccw" style="width:14px;height:14px;vertical-align:-2px"></i> Reset</a>
+    </form>
   </div>
 
+  <?php
+    $filterLabels = [];
+    if ($tanggalFilter !== '') {
+        $filterLabels[] = 'Tanggal: ' . $tanggalFilter;
+    }
+    if ($pertemuanFilter !== '') {
+        $filterLabels[] = 'Pertemuan: ' . $pertemuanFilter;
+    }
+    if ($statusFilter !== '') {
+        $filterLabels[] = 'Status: ' . $statusFilter;
+    }
+    if ($searchQuery !== '') {
+        $filterLabels[] = 'Pencarian: "' . $searchQuery . '"';
+    }
+  ?>
   <header class="kop">
     <img src="../assets/logo-unim.png" alt="Logo Universitas Islam Majapahit (UNIM)">
     <div>
       <h1>UNIVERSITAS ISLAM MAJAPAHIT (UNIM)</h1>
       <p>Rekapitulasi Laporan Presensi Perkuliahan Mahasiswa</p>
-      <p>Dicetak pada: <?= e(date('d-m-Y H:i')) ?> WIB | Total Data: <?= count($records) ?> catatan</p>
+      <p>
+        Dicetak pada: <?= e(date('d-m-Y H:i')) ?> WIB | Total Data: <?= count($records) ?> catatan
+        <?php if ($filterLabels !== []): ?>
+          | <?= e(implode(' • ', $filterLabels)) ?>
+        <?php endif; ?>
+      </p>
     </div>
   </header>
 
@@ -199,5 +271,6 @@ $records = $stmt->fetchAll();
       <p><strong>( ____________________ )</strong></p>
     </div>
   </div>
+<script>if (window.lucide) lucide.createIcons();</script>
 </body>
 </html>
