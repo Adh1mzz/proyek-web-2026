@@ -228,7 +228,7 @@ $excelQuery = http_build_query(array_filter([
 <body>
   <div class="toolbar">
     <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
-      <button type="button" class="btn btn-primary" onclick="window.print()">Simpan PDF / Cetak</button>
+      <button type="button" class="btn btn-primary" onclick="window.print()">Simpan PDF</button>
       <a href="export.php?<?= e($excelQuery) ?>" class="btn btn-excel">Simpan ke Excel</a>
       <a href="index.php" class="btn">Kembali ke Dashboard</a>
     </div>

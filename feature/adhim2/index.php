@@ -100,6 +100,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $status           = $_POST['status'] ?? 'Hadir';
             $keterangan       = trim($_POST['keterangan'] ?? '');
 
+            $sqlDup = 'SELECT id FROM presensi_perkuliahan WHERE mahasiswa_id = :mahasiswa_id AND tanggal_presensi = :tanggal_presensi AND pertemuan_ke = :pertemuan_ke';
+            $paramsDup = [
+                ':mahasiswa_id'     => (int) $mahasiswa_id,
+                ':tanggal_presensi' => $tanggal_presensi,
+                ':pertemuan_ke'     => $pertemuan_ke,
+            ];
+            if ($id !== '') {
+                $sqlDup .= ' AND id != :exclude_id';
+                $paramsDup[':exclude_id'] = (int) $id;
+            }
+            $stmtDup = $db->prepare($sqlDup . ' LIMIT 1');
+            $stmtDup->execute($paramsDup);
+            if ($stmtDup->fetch()) {
+                throw new RuntimeException('Mahasiswa dengan NIM ini sudah terabsen pada tanggal dan pertemuan yang sama.');
+            }
+
             $hasilUpload = uploadBerkas($_FILES['berkas'] ?? ['error' => UPLOAD_ERR_NO_FILE]);
             if (!$hasilUpload['ok']) {
                 throw new RuntimeException($hasilUpload['pesan']);
